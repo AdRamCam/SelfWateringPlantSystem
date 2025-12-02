@@ -1,0 +1,7 @@
+camarillo_a6.elf
+camarillo_a6.hex
+camarillo_a6.map
+camarillo_a6.o
+USART.o
+lcd2.o
+myenv/
