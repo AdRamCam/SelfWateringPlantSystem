@@ -5,3 +5,7 @@ camarillo_a6.o
 USART.o
 lcd2.o
 myenv/
+.DS_Store
+build/
+dist/
+plant_partner.spec

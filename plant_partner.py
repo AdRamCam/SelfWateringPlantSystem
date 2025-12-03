@@ -11,7 +11,8 @@ PLANT_THRESHOLDS = {
     "1": 20,   # Succulent
     "2": 45,   # Herb
     "3": 60,   # Fern
-    "4": 50    # Flower
+    "4": 50,   # Flower
+    "5": 10    # DEMO (10% moisture threshold)
 }
 
 # Pump time by pot size (tenths of a second)
@@ -32,6 +33,7 @@ while True:
     print("2) Herb")
     print("3) Fern")
     print("4) Flower")
+    print("5) DEMO: 10% moisture")
     plant_type = input(">> ")
 
     if plant_type in PLANT_THRESHOLDS:
