@@ -2,7 +2,7 @@
  * Adam Camarillo
  * SER-456
  * Final Project
- * V1 - 11/25/25
+ * V2 - 12/3/25
  */
 
 #include <avr/io.h>      
@@ -50,7 +50,7 @@ Notes:
 */
 
 // Definitions 
-#define CONTAINER_SIZE 14 // in centimeters
+#define CONTAINER_SIZE 22 // in centimeters
 #define BUFF_SIZE 6
 #define EE_THRESHOLD_ADDR ((uint8_t*)0)
 #define EE_PUMPTIME_ADDR  ((uint8_t*)1)
@@ -422,8 +422,9 @@ void trigger_sonic() {
 /** 
  * Reads Moisture sensor, and waters plant if moisture is below the threshold in the EEPROM
  * Also sets the Moisture LED and displays the Moisture level on the LCD
+ * Returns the percentage
  */
-void sample_mositure() {
+int sample_mositure() {
     // start the conversion
     ADCSRA |= (1 << ADSC);
 
@@ -452,21 +453,7 @@ void sample_mositure() {
     // Put the percentage on the LCD
     lcd_print_moisture(percentage);
 
-    // Pump water based on threshold in EEPROM
-    if (percentage < moisture_threshold) {
-        water_plant();
-        // Give time for water to soak before another read
-        int wait = 10000;   // 10 seconds in milliseconds
-        while (wait--) {
-            // read UART to make sure it is not freezing
-            read_UART();
-            // trigger sonic every second
-            if (wait % 1000 == 0) {
-                trigger_sonic();
-            }
-            _delay_ms(1);
-        }
-    }
+    return percentage;
 }
 
 int main(void) {
@@ -480,18 +467,40 @@ int main(void) {
     lcd_init();
     init_eeprom();
 
+    // time elapsed in seconds
+    int time_elapsed = 0;
+    int moist_percentage = 0;
+
+    // Initial sensor readings
+    trigger_sonic();
+    sample_mositure(); // Doesnt store return, just used to sample
+
     // Main loop to run sensors and display them
     while (1) {
-        // Read if there are any changes to be made from user
-        for (int i = 0; i < 1000; i++) {
-            read_UART();
-            _delay_ms(1);
+        // 1 ms time passing
+        _delay_ms(1);
+        time_elapsed++;
+
+        read_UART();
+
+        // If 30 seconds pass, read the moisture sensor
+        if (time_elapsed == 30000) {
+            // Store percentage
+            moist_percentage = sample_mositure();
+
+            // If percentage is lower than the threshold then water the plant
+            if (moist_percentage < moisture_threshold) {
+                water_plant();
+            }
+
+            // reset the time elapsed
+            time_elapsed = 0;
         }
 
-        trigger_sonic();
-        sample_mositure();
-
-        _delay_ms(1000);
+        // Every 3 seconds trigger the sonic sensor
+        if (time_elapsed % 3000 == 0) {
+            trigger_sonic();
+        }
     }
 
     return 0;
