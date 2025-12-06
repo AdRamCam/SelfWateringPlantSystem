@@ -54,6 +54,9 @@ Notes:
 #define BUFF_SIZE 6
 #define EE_THRESHOLD_ADDR ((uint8_t*)0)
 #define EE_PUMPTIME_ADDR  ((uint8_t*)1)
+// calibrated values
+#define MOIST_WET 319
+#define MOIST_DRY 695
 
 
 
@@ -117,7 +120,8 @@ void init_ADC() {
     ADCSRA |= (1 << ADEN);
 
     // Set ADLAR = 1 so ADCH will be the 8bits and ADCL will be the 2 bits
-    ADMUX |= (1 << ADLAR) | (1 << REFS0); // Reference for AVcc
+    //ADMUX |= (1 << ADLAR) | (1 << REFS0); // Reference for AVcc
+    ADMUX |= (1 << REFS0);
     // Set prescalar to /128 (111)
     ADCSRA |= ((1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0));
 
@@ -419,9 +423,26 @@ void trigger_sonic() {
 }
 
 
+int moist_percentage(int adc_val) {
+    // Set the range of the calibrated values
+    int range = MOIST_DRY - MOIST_WET;
+    // Get the scaled adc value (use uint_32_t to prevent overflow)
+    uint32_t scaled = (MOIST_DRY - adc_val) * 100;
+    // Get the percent of the moisture
+    int percent = scaled / range;
+
+    // Clamp it between 0-100%
+    if (percent < 0) {
+        percent = 0;
+    } else if (percent > 100) {
+        percent = 100;
+    }
+
+    return percent;
+}
+
 /** 
  * Reads Moisture sensor, and waters plant if moisture is below the threshold in the EEPROM
- * Also sets the Moisture LED and displays the Moisture level on the LCD
  * Returns the percentage
  */
 int sample_mositure() {
@@ -431,22 +452,15 @@ int sample_mositure() {
     // wait for conversion to finish
     while (ADCSRA & (1 << ADSC));
     
-    // Combine the ADC value into an INT
-    unsigned char adcl = ADCL;
-    unsigned char adch = ADCH;
-    // Combine adch and adcl into an int
-    unsigned int adc_val = ((adch << 2) | (adcl >> 6));
+    // Combine the ADC value into an INT of size 16
+    uint16_t adc_val = ADC;
 
     // Add to buffer for filtering
     add_to_buffer(moist_buffer, BUFF_SIZE, adc_val);
     // get the filtered value
     unsigned int filtered_val = SMA_filtering(moist_buffer, BUFF_SIZE);
 
-    // Scale value as a 32 bit int to be able to multiply by 100
-    uint32_t scaled = (uint32_t)filtered_val * 100;
-
-    // Get the percentage
-    int percentage = scaled / 1023;
+    int percentage = moist_percentage(filtered_val);
 
     // Put the percentage on the LED
     set_moisture_LED(percentage);
@@ -473,7 +487,7 @@ int main(void) {
 
     // Initial sensor readings
     trigger_sonic();
-    sample_mositure(); // Doesnt store return, just used to sample
+    sample_mositure();
 
     // Main loop to run sensors and display them
     while (1) {
@@ -483,11 +497,8 @@ int main(void) {
 
         read_UART();
 
-        // If 30 seconds pass, read the moisture sensor
+        // If 30 seconds pass, check if the motor needs to be pumped
         if (time_elapsed == 30000) {
-            // Store percentage
-            moist_percentage = sample_mositure();
-
             // If percentage is lower than the threshold then water the plant
             if (moist_percentage < moisture_threshold) {
                 water_plant();
@@ -497,9 +508,11 @@ int main(void) {
             time_elapsed = 0;
         }
 
-        // Every 3 seconds trigger the sonic sensor
+        // Every 3 seconds trigger the sonic sensor and smaple the moisture
         if (time_elapsed % 3000 == 0) {
             trigger_sonic();
+            // Update the moist percentage every 3 seconds (18 seconds to fill the buffer)
+            moist_percentage = sample_mositure();
         }
     }
 

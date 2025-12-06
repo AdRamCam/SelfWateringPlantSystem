@@ -43,7 +43,7 @@ AVRDUDE = avrdude
 ##########------------------------------------------------------##########
 
 ## The name of your project / c file (without the .c)
-TARGET = camarillo_a6
+TARGET = camarillo_firmware
 ## Or name it automatically after the enclosing directory
 # TARGET = $(lastword $(subst /, ,$(CURDIR)))
 

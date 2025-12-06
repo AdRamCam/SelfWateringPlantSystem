@@ -14,7 +14,7 @@ def run_workflow():
         "3": 60,   # Fern
         "4": 50,   # Flower
         "5": 95,   # DEMO (95% Motor ON)
-        "6": 9     # DEMO (9% Motor OFF)
+        "6": 10     # DEMO (10% Motor OFF)
     }
 
     # Pump time by pot size (tenths of a second)
@@ -35,8 +35,8 @@ def run_workflow():
         print("2) Herb")
         print("3) Fern")
         print("4) Flower")
-        print("5) DEMO: 90% Motor ON")
-        print("6) DEMO: 9% Motor OFF")
+        print("5) DEMO: 95% Motor ON")
+        print("6) DEMO: 10% Motor OFF")
         plant_type = input(">> ")
 
         if plant_type in PLANT_THRESHOLDS:

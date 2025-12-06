@@ -1,7 +1,7 @@
-camarillo_a6.elf
-camarillo_a6.hex
-camarillo_a6.map
-camarillo_a6.o
+camarillo_firmware.elf
+camarillo_firmware.hex
+camarillo_firmware.map
+camarillo_firmware.o
 USART.o
 lcd2.o
 myenv/
