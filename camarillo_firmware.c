@@ -67,7 +67,9 @@ volatile int echo_state = 0; // the state of the echo, 0 = waiting, 1 = counting
 uint8_t moisture_threshold;
 uint8_t pump_time;
 
-
+/**
+ * Initialize EEPROM
+ */
 void init_eeprom() {
     // Read current EEPROM values
     uint8_t threshold = eeprom_read_byte(EE_THRESHOLD_ADDR);
@@ -89,12 +91,18 @@ void init_eeprom() {
     pump_time = pump_t;
 }
 
+/**
+ * Initialize timer 1 for interrupt 0
+ */
 void init_timer1() {
     TCCR1A = 0; // Normal mode
     TCCR1B = (1 << CS10); // sets a prescaler of 1 for 1 microsecond
     TCNT1 = 0; // Strat counting from 0;
 }
 
+/**
+ * Initialize all pins
+ */
 void init_pins() {
     // Set pins to out put for PWM use (For the RGB LED)
     DDRB |= (1 << PB3);
@@ -115,11 +123,13 @@ void init_pins() {
     PORTB |= (1 << PB0); // turn off pump
 }
 
+/**
+ * Initialize ADC
+ */
 void init_ADC() {
     // Enable the ADC
     ADCSRA |= (1 << ADEN);
 
-    // Set ADLAR = 1 so ADCH will be the 8bits and ADCL will be the 2 bits
     //ADMUX |= (1 << ADLAR) | (1 << REFS0); // Reference for AVcc
     ADMUX |= (1 << REFS0);
     // Set prescalar to /128 (111)
@@ -130,6 +140,9 @@ void init_ADC() {
     ADMUX &= ~((1 << MUX3) | (1 << MUX2) | (1 << MUX1) | (1 << MUX0));
 }
 
+/**
+ * Initialize PWM
+ */
 void init_PWM() {
     //intialize to 0 first
     TCCR0A = 0;
@@ -159,6 +172,9 @@ void init_PWM() {
     OCR2B = 0;
 }
 
+/**
+ * Initialize UART
+ */
 void init_UART() {
     // Set up BAUD
     UBRR0H = UBRRH_VALUE;
@@ -180,6 +196,9 @@ void init_UART() {
     UCSR0C &= ~(1 << USBS0);
 }
 
+/**
+ * Check if there is any data transmitted, if there is then store it in the EEPROM
+ */
 void read_UART() {
     // return if there is nothing to read
     if (!USART_HAS_DATA) {
@@ -258,6 +277,9 @@ void read_UART() {
     }
 }
 
+/**
+ * Initialize interrupts
+ */
 void init_interrupts() {
     // Makes sure that the pull up ressistor is off
     PORTD &= ~(1 << PD2);
@@ -273,6 +295,9 @@ void init_interrupts() {
     sei();
 }
 
+/**
+ * Writes a number to the LCD display
+ */
 void lcd_write_int(int num) {
     // Big enough for numbers used in this system
     char buffer[7];
@@ -280,6 +305,9 @@ void lcd_write_int(int num) {
     lcd_write_string(buffer); // write the string
 }
 
+/**
+ * Prints the water level as a percent to the LCD screen
+ */
 void lcd_print_water_level(int percentage) {
     // print the water level as a percentage
     lcd_set_cursor(0, 0);
@@ -291,6 +319,9 @@ void lcd_print_water_level(int percentage) {
     lcd_write_string("%");
 }
 
+/**
+ * Prints the moisture as a percent to the LCD screen
+ */
 void lcd_print_moisture(int percent) {
     // Set on the second row
     lcd_set_cursor(1, 0);
@@ -300,6 +331,9 @@ void lcd_print_moisture(int percent) {
     lcd_write_string("%");
 }
 
+/**
+ * Sets the RGB LED with the vlaues for red, green, and blue
+ */
 void set_RGB_LED(int red, int green, int blue) {
     // Red LED
     OCR0B = red;
@@ -309,6 +343,9 @@ void set_RGB_LED(int red, int green, int blue) {
     OCR2B = blue;
 }
 
+/**
+ * Sets the LED based ont he water level percentage
+ */
 void set_water_LED(int water_level_percentage) {
 
     // If water level percentage is greater than or equal to 66 (nearly full)
@@ -328,6 +365,9 @@ void set_water_LED(int water_level_percentage) {
     }
 }
 
+/**
+ * SMA filtering for the moisture sensor
+ */
 unsigned int SMA_filtering(const int *sensor_buff, int buff_size) {
     // Sum of all items in buffer
     unsigned int sum = 0;
@@ -340,6 +380,9 @@ unsigned int SMA_filtering(const int *sensor_buff, int buff_size) {
     return (sum / buff_size);
 }
 
+/**
+ * Add values to a buffer, used for filtering
+ */
 void add_to_buffer(int *sensor_buff, int buff_size, int newVal) {
     // shift the list to the left (<<)
     for (int i = 0; i < buff_size - 1; i++) {
@@ -349,6 +392,9 @@ void add_to_buffer(int *sensor_buff, int buff_size, int newVal) {
     sensor_buff[buff_size - 1] = newVal;
 }
 
+/**
+ * Sets the RGB LED of the moisture percentage
+ */
 void set_moisture_LED(int percent) {
     // Set the color of the RGB LED based on the percent level of the moisture
     if (percent >= 80) {
@@ -364,6 +410,9 @@ void set_moisture_LED(int percent) {
     }
 }
 
+/**
+ * Turns on the water pump to water the plant
+ */
 void water_plant() {
     // Set on LOW, turns motor on
     PORTB &= ~(1 << PB0);
@@ -410,7 +459,7 @@ void trigger_sonic() {
     int distance = echo_duration / 58;
 
     // Get the perentage of the distance
-    int percent = (distance * 100) / CONTAINER_SIZE;
+    int percent = 100 - ((distance * 100) / CONTAINER_SIZE);
 
     // invert the percent for the water level
     percent = 100 - percent;
@@ -422,7 +471,9 @@ void trigger_sonic() {
     lcd_print_water_level(percent);
 }
 
-
+/**
+ * Convert ADC value into a percentage for the moisture.
+ */
 int moist_percentage(int adc_val) {
     // Set the range of the calibrated values
     int range = MOIST_DRY - MOIST_WET;
@@ -470,6 +521,9 @@ int sample_mositure() {
     return percentage;
 }
 
+/**
+ * Main function
+ */
 int main(void) {
     // Init function calls
     init_pins();
